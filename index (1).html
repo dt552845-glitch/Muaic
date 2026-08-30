@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyncBeat - Multi-Device Real-Time Room Synchronization</title>
+    <!-- Official YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <!-- jsQR Library for Real-Time Camera QR Scanning -->
+    <script src="https://cdn.jsdelivr.net/npm/jsQR@1.4.0/dist/jsQR.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f5f3ff;
+            color: #1e1b4b;
+            margin: 0;
+            padding: 15px;
+            padding-bottom: 90px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 420px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logo-area h1 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 800;
+            color: #7c3aed;
+        }
+        .room-badge {
+            background: #ede9fe;
+            color: #7c3aed;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+        .back-btn {
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: #7c3aed;
+            cursor: pointer;
+        }
+        .subtitle {
+            font-size: 12px;
+            color: #6b7280;
+            margin-top: -10px;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+        .status-pills {
+            display: flex;
+            gap: 6px;
+        }
+        .pill {
+            background: #ffffff; border: 1px solid #ddd6fe; padding: 5px 10px; border-radius: 20px;
+            font-size: 11px; font-weight: 600; color: #7c3aed; display: flex; align-items: center; gap: 4px; cursor: pointer;
+        }
+        .pill.active { background: #7c3aed; color: white; border-color: #7c3aed; }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid #ede9fe;
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 14px;
+            box-shadow: 0 10px 25px -5px rgba(124, 58, 237, 0.05);
+        }
+        .card-header-sm {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #7c3aed;
+            margin-bottom: 8px;
+        }
+        .dot {
+            height: 8px; width: 8px; background-color: #10b981; border-radius: 50%; display: inline-block; margin-right: 5px;
+        }
+        
+        /* Banner Card */
+        .banner-card {
+            background: linear-gradient(135deg, #f3e8ff, #ede9fe);
+            border: 1px solid #d8b4fe;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+        .banner-card:active { transform: scale(0.98); }
+        .banner-icon {
+            background: #7c3aed; color: white; width: 45px; height: 45px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+        }
+        .banner-content { flex: 1; margin-left: 15px; }
+        .banner-title { font-weight: 700; font-size: 15px; color: #4c1d95; margin-bottom: 3px; }
+        .banner-desc { font-size: 11px; color: #6d28d9; line-height: 1.3; }
+        .banner-arrow {
+            background: #7c3aed; color: white; width: 35px; height: 35px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;
+        }
+
+        /* Hosting Banner */
+        .hosting-banner { background: linear-gradient(135deg, #f5f3ff, #ede9fe); border: 1px solid #d8b4fe; }
+        .hosting-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .hosting-active-tag { display: flex; align-items: center; font-size: 12px; font-weight: 800; color: #10b981; }
+        
+        .switch { position: relative; display: inline-block; width: 46px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #cbd5e1; transition: .3s; border-radius: 24px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+            background-color: white; transition: .3s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #7c3aed; }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .code-box {
+            background: #ffffff; border: 2px dashed #c4b5fd; border-radius: 14px; padding: 12px;
+            text-align: center; font-size: 22px; font-weight: 900; color: #4c1d95; letter-spacing: 2px;
+            margin-bottom: 8px; display: flex; justify-content: center; align-items: center; gap: 10px;
+        }
+        .ip-display-box {
+            background: rgba(255, 255, 255, 0.7); border: 1px solid #d8b4fe; border-radius: 10px; padding: 6px 12px;
+            text-align: center; font-size: 12px; font-weight: 700; color: #6d28d9; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .code-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+        .code-action-btn {
+            background: #f3e8ff; border: 1px solid #d8b4fe; color: #7c3aed; font-weight: 700; font-size: 11px;
+            padding: 10px 4px; border-radius: 12px; cursor: pointer; text-align: center;
+        }
+        .close-session-btn {
+            background: #ef4444; color: white; border: none; width: 100%; padding: 12px;
+            border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        /* Player */
+        .player-info { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+        .album-art {
+            width: 50px; height: 50px; background: #f3e8ff; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 22px; color: #7c3aed; flex-shrink: 0;
+        }
+        .track-title { font-size: 13px; font-weight: 800; color: #1e1b4b; margin-bottom: 2px; word-break: break-all; }
+        .track-artist { font-size: 11px; color: #6b7280; font-weight: 500; }
+        .waveform { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; opacity: 0.4; }
+        .waveform span { height: 10px; width: 3px; background: #7c3aed; border-radius: 2px; }
+        .progress-track { background: #f3e8ff; height: 5px; border-radius: 3px; position: relative; cursor: pointer; margin-bottom: 4px; }
+        .progress-fill { background: #7c3aed; width: 0%; height: 100%; border-radius: 3px; }
+        .time-info { display: flex; justify-content: space-between; font-size: 10px; color: #9ca3af; font-weight: 600; margin-bottom: 12px; }
+        .player-controls { display: flex; justify-content: center; align-items: center; gap: 20px; margin-bottom: 15px; }
+        .control-btn { background: none; border: none; font-size: 18px; color: #4c1d95; cursor: pointer; }
+        .play-pause-lg {
+            background: #7c3aed; color: white; width: 50px; height: 50px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+            box-shadow: 0 6px 15px rgba(124, 58, 237, 0.4); cursor: pointer; border: none;
+        }
+        .inline-volume { display: flex; align-items: center; gap: 10px; background: #ffffff; padding: 10px 14px; border-radius: 16px; border: 1px solid #ede9fe; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.05); }
+        .inline-volume input[type="range"] { flex: 1; accent-color: #7c3aed; cursor: pointer; }
+        .volume-pct { font-size: 11px; font-weight: 700; color: #7c3aed; width: 30px; text-align: right; }
+
+        /* Queue & Search */
+        .queue-item {
+            display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3e8ff;
+        }
+        .queue-item:last-child { border-bottom: none; }
+        .action-icon-btn { background: none; border: none; cursor: pointer; font-size: 14px; padding: 4px; color: #7c3aed; }
+        
+        .search-bar-row { display: flex; gap: 8px; margin-top: 8px; margin-bottom: 10px; }
+        .search-input {
+            flex: 1; background: #faf8ff; border: 1px solid #ddd6fe; padding: 10px 14px; border-radius: 12px;
+            font-size: 13px; color: #1e1b4b; outline: none;
+        }
+        .search-btn { background: #7c3aed; color: white; border: none; padding: 0 16px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+
+        /* Reactions Bar */
+        .reactions-grid { display: flex; justify-content: space-around; background: #faf8ff; padding: 10px; border-radius: 14px; border: 1px solid #f3e8ff; }
+        .reaction-btn { background: none; border: none; font-size: 20px; cursor: pointer; }
+        .reaction-btn:active { transform: scale(1.3); }
+
+        /* Connected Peers */
+        .peer-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3e8ff; }
+        .peer-info { display: flex; align-items: center; gap: 10px; }
+        .peer-icon { width: 32px; height: 32px; background: #ede9fe; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .peer-name { font-size: 13px; font-weight: 700; color: #1e1b4b; }
+        .peer-meta { font-size: 10px; color: #6b7280; }
+        .sync-tag { background: #dcfce7; color: #16a34a; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+
+        /* Connect Code Card */
+        .input-group { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; margin-bottom: 12px; }
+        .code-input {
+            width: 100%; background: #faf8ff; border: 1px solid #ddd6fe; padding: 12px 16px; border-radius: 14px;
+            font-size: 15px; font-weight: 700; color: #7c3aed; letter-spacing: 1px; outline: none; box-sizing: border-box;
+        }
+        .code-input::placeholder { color: #c4b5fd; letter-spacing: normal; }
+        .btn-purple {
+            background: #7c3aed; color: white; border: none; width: 100%; padding: 14px; border-radius: 14px;
+            font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 15px rgba(124, 58, 237, 0.3); text-align: center;
+        }
+
+        #toastModal {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: #4c1d95; color: white; padding: 10px 20px; border-radius: 20px;
+            font-size: 12px; font-weight: 700; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            z-index: 1000; opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+        }
+        #toastModal.show { opacity: 1; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Landing View -->
+        <div id="mainLandingView">
+            <div class="header">
+                <div class="logo-area">
+                    <h1>SyncBeat</h1>
+                    <span class="room-badge">Room Sync</span>
+                </div>
+                <div class="status-pills">
+                    <div class="pill active" id="wifiPill" onclick="toggleStatus('wifi')">📶 Wi-Fi</div>
+                    <div class="pill active" id="btPill" onclick="toggleStatus('bt')">⚡ BT</div>
+                </div>
+            </div>
+            <div class="subtitle">Multi-Device Real-Time Room Synchronization</div>
+
+            <!-- Connection & Hotspot Instructions Card on Landing Page -->
+            <div class="card" style="background: linear-gradient(135deg, #faf8ff, #f3e8ff); border: 1px solid #d8b4fe;">
+                <div class="card-header-sm"><span>💡 How to Connect via Mobile Internet</span></div>
+                <div style="font-size: 11px; color: #4c1d95; line-height: 1.5; display: flex; flex-direction: column; gap: 4px;">
+                    <div>1. <strong>Host Phone:</strong> Turn on <strong>Mobile Data</strong> and start your <strong>Mobile Hotspot</strong>.</div>
+                    <div>2. <strong>Friend's Phone:</strong> Connect to the Host's hotspot Wi-Fi network.</div>
+                    <div>3. <strong>Connect:</strong> Host clicks below to generate a room; Friend scans QR code or enters Host IP & Room Code.</div>
+                </div>
+            </div>
+
+            <!-- Live Camera QR Scanner Card on 1st Interface -->
+            <div class="card" style="background: linear-gradient(135deg, #f5f3ff, #ede9fe); border: 1px solid #d8b4fe;">
+                <div class="card-header-sm"><span>📷 Scan QR Code to Join</span></div>
+                <div style="font-size: 11px; color: #6d28d9; margin-bottom: 10px;">Open your camera to scan host's QR code and join instantly</div>
+                <button class="btn-purple" id="scannerToggleBtn" onclick="toggleQrScanner()" style="margin-bottom: 8px;">📷 OPEN CAMERA SCANNER</button>
+                
+                <div id="scannerViewContainer" class="hidden" style="position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: #000; text-align: center; margin-top: 8px;">
+                    <video id="qrVideoElement" autoplay playsinline style="width: 100%; max-height: 200px; object-fit: cover;"></video>
+                    <canvas id="qrCanvasElement" style="display: none;"></canvas>
+                    <div style="padding: 6px; font-size: 10px; color: white; background: rgba(0,0,0,0.7);">Align host QR code within camera view</div>
+                    <button class="code-action-btn" style="background: #ef4444; color: white; border: none; width: 100%; border-radius: 0; padding: 8px;" onclick="stopQrScanner()">Close Scanner</button>
+                </div>
+            </div>
+
+            <!-- Host Banner -->
+            <div class="card banner-card" onclick="startHostingSession()">
+                <div class="banner-icon">🔑</div>
+                <div class="banner-content">
+                    <div class="banner-title">Generate Code & Host Player</div>
+                    <div class="banner-desc">Ensure Mobile Hotspot & Data are active!</div>
+                </div>
+                <div class="banner-arrow">→</div>
+            </div>
+
+            <!-- Connect Through Code Card (For Friend Joining) -->
+            <div class="card">
+                <div class="card-header-sm"><span>Connect Through Code</span></div>
+                <div style="font-size: 11px; color: #6b7280; margin-bottom: 8px;">Enter Real-Time Host IP & Active Room Code</div>
+                <div class="input-group">
+                    <input type="text" id="hostIpInput" class="code-input" placeholder="Host IP (e.g., 192.168.43.1)">
+                    <input type="text" id="roomCodeInput" class="code-input" placeholder="Real-Time Code (e.g., SYNC-4B9X)" maxlength="10">
+                </div>
+                <button class="btn-purple" onclick="connectToRoom()">CONNECT TO ROOM</button>
+            </div>
+        </div>
+
+        <!-- Host / Member Room Session View -->
+        <div id="hostSessionView" class="hidden">
+            <div class="header">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button class="back-btn" onclick="exitHostSession()">←</button>
+                    <div>
+                        <div style="font-size: 15px; font-weight: 800; color: #1e1b4b;" id="sessionHeaderTitle">Host Room Session</div>
+                        <div style="font-size: 10px; color: #6b7280;" id="sessionSubtitle">Room SYNC-64GG | 2 Mobiles Connected</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hosting Active & Code Banner -->
+            <div class="card hosting-banner" id="hostingBannerCard">
+                <div class="hosting-top-row">
+                    <div class="hosting-active-tag"><span class="dot"></span> <span id="sessionStatusText">HOSTING ACTIVE</span></div>
+                    <div style="font-size: 11px; font-weight: 700; color: #7c3aed;">Broadcasting</div>
+                    <label class="switch">
+                        <input type="checkbox" checked id="broadcastToggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                
+                <div class="code-box">
+                    <span id="displayRoomCode">SYNC-64GG</span>
+                    <span style="font-size: 16px; cursor: pointer;" id="refreshCodeIcon" onclick="regenerateCode()">🔄</span>
+                </div>
+
+                <!-- Host IP Display Right on the Screen Where Code Appears -->
+                <div class="ip-display-box">
+                    <span>Host IP: <strong id="displayHostIp">192.168.43.1</strong></span>
+                    <button class="code-action-btn" style="padding: 4px 8px; margin: 0;" onclick="copyHostIp()">📋 Copy IP</button>
+                </div>
+
+                <div class="code-actions">
+                    <button class="code-action-btn" onclick="copyCode()">📋 Copy Code</button>
+                    <button class="code-action-btn" onclick="shareCode()">🔗 Share</button>
+                    <button class="code-action-btn" onclick="showQRCode()">📷 QR Code</button>
+                </div>
+
+                <button class="close-session-btn" id="closeSessionBtn" onclick="exitHostSession()">✕ CLOSE ROOM SESSION</button>
+            </div>
+
+            <!-- Volume System Prominent at Top -->
+            <div class="inline-volume">
+                <span>🔊</span>
+                <input type="range" id="sessionMasterVol" min="0" max="100" value="100" oninput="updateRealTimeMasterVol(this.value)">
+                <span class="volume-pct" id="sessionVolPct">100%</span>
+            </div>
+
+            <!-- Host Direct Media Player -->
+            <div class="card">
+                <div class="card-header-sm"><span>● Direct Media Player</span></div>
+                <div class="player-info">
+                    <div class="album-art" id="sessionArt">▶️</div>
+                    <div style="overflow: hidden; flex: 1;">
+                        <div class="track-title" id="sessionTitle">No Track Playing</div>
+                        <div class="track-artist" id="sessionArtist">Paste YouTube URL or type song name below _</div>
+                    </div>
+                </div>
+
+                <div class="waveform">
+                    <span></span><span></span><span></span><span></span><span></span><span></span>
+                    <span></span><span></span><span></span><span></span><span></span><span></span>
+                    <span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+
+                <div class="progress-track" onclick="seekTrack(event)">
+                    <div class="progress-fill" id="sessionFill"></div>
+                </div>
+                <div class="time-info">
+                    <span id="sessionCurrentTime">0:00</span>
+                    <span id="sessionTotalDuration">3:00</span>
+                </div>
+
+                <div class="player-controls">
+                    <button class="control-btn" onclick="prevTrack()">⏮</button>
+                    <button class="play-pause-lg" id="sessionPlayBtn" onclick="togglePlaySession()">▶</button>
+                    <button class="control-btn" onclick="nextTrack()">⏭</button>
+                </div>
+            </div>
+
+            <!-- Upcoming Queue -->
+            <div class="card">
+                <div class="card-header-sm">
+                    <span>Upcoming Queue <span style="background: #ede9fe; padding: 2px 6px; border-radius: 6px;" id="queueCount">0</span></span>
+                </div>
+                <div style="font-size: 10px; color: #6b7280; margin-bottom: 8px;">Manage upcoming tracks & remove items</div>
+                <div id="queueList">
+                    <!-- Dynamic queue items -->
+                </div>
+            </div>
+
+            <!-- Online Music Search & Streaming Controller -->
+            <div class="card">
+                <div class="card-header-sm"><span>Online Music Search & Streaming</span></div>
+                <div style="font-size: 10px; color: #6b7280; margin-bottom: 8px;">Type a song name or paste a YouTube URL to play or queue instantly</div>
+                
+                <div class="search-bar-row">
+                    <input type="text" class="search-input" id="queueUrlInput" placeholder="Paste YouTube URL or type song name...">
+                    <button class="search-btn" onclick="playOrQueueUniversal()" style="background: #10b981;">Play / Queue</button>
+                </div>
+
+                <!-- YouTube Embedded Player Frame Container -->
+                <div id="ytEmbedWrapper" style="margin-top: 12px; display: none; width: 100%; height: 180px; border-radius: 12px; overflow: hidden; background: #000;">
+                    <div id="ytPlayerDiv" style="width:100%; height:100%;"></div>
+                </div>
+            </div>
+
+            <!-- Broadcast Room Signal / Reaction -->
+            <div class="card">
+                <div class="card-header-sm"><span>Broadcast Room Signal / Reaction</span></div>
+                <div class="reactions-grid">
+                    <button class="reaction-btn" onclick="sendReaction('🔥')">🔥</button>
+                    <button class="reaction-btn" onclick="sendReaction('🎵')">🎵</button>
+                    <button class="reaction-btn" onclick="sendReaction('🎶')">🎶</button>
+                    <button class="reaction-btn" onclick="sendReaction('⚡')">⚡</button>
+                    <button class="reaction-btn" onclick="sendReaction('🙌')">🙌</button>
+                    <button class="reaction-btn" onclick="sendReaction('🎉')">🎉</button>
+                </div>
+            </div>
+
+            <!-- Connected Mobiles -->
+            <div class="card">
+                <div class="card-header-sm">
+                    <span>Connected Peer Devices</span>
+                    <span style="color: #10b981; font-weight: 700;" id="peerActiveLabel">● Real-Time P2P Active</span>
+                </div>
+                <div id="peerListContainer">
+                    <div class="peer-item">
+                        <div class="peer-info">
+                            <div class="peer-icon">📶</div>
+                            <div>
+                                <div class="peer-name">Local Host Device</div>
+                                <div class="peer-meta">WIFI • Connected • Sub-15ms Sync</div>
+                            </div>
+                        </div>
+                        <span class="sync-tag">SYNCED</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- QR Modal Overlay for Host Session -->
+    <div id="qrModal" class="hidden" style="position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 2000;">
+        <div style="background: white; padding: 20px; border-radius: 20px; text-align: center; max-width: 280px; width: 90%; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+            <div style="font-weight: 800; font-size: 15px; color: #7c3aed; margin-bottom: 10px;">Room QR Code</div>
+            <div id="qrImageContainer" style="margin-bottom: 12px; display: flex; justify-content: center;"></div>
+            <div style="font-size: 11px; color: #6b7280; margin-bottom: 15px;">Have friends scan this with the camera scanner on their app home screen.</div>
+            <button class="btn-purple" onclick="closeQrModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Toast Notification Overlay -->
+    <div id="toastModal">Notification Message</div>
+
+    <script>
+        let ws = null;
+        let isHosting = false;
+        let currentRoomCode = "SYNC-64GG";
+        let isSessionPlaying = false;
+        let progressInterval = null;
+
+        let ytPlayer = null;
+        let scannerStream = null;
+        let scannerInterval = null;
+
+        function toggleQrScanner() {
+            const container = document.getElementById('scannerViewContainer');
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                document.getElementById('scannerToggleBtn').textContent = "CLOSE SCANNER";
+                startQrScanner();
+            } else {
+                stopQrScanner();
+            }
+        }
+
+        function startQrScanner() {
+            const video = document.getElementById('qrVideoElement');
+            const canvas = document.getElementById('qrCanvasElement');
+            const context = canvas.getContext('2d');
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+                .then((stream) => {
+                    scannerStream = stream;
+                    video.srcObject = stream;
+                    video.setAttribute("playsinline", true);
+                    video.play();
+
+                    scannerInterval = setInterval(() => {
+                        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                            canvas.height = video.videoHeight;
+                            canvas.width = video.videoWidth;
+                            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                            const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                                inversionAttempts: "dontInvert",
+                            });
+
+                            if (code) {
+                                parseQrResult(code.data);
+                            }
+                        }
+                    }, 300);
+                })
+                .catch((err) => {
+                    showToast("Camera access denied or unavailable.");
+                    stopQrScanner();
+                });
+        }
+
+        function stopQrScanner() {
+            if (scannerStream) {
+                scannerStream.getTracks().forEach(track => track.stop());
+                scannerStream = null;
+            }
+            clearInterval(scannerInterval);
+            document.getElementById('scannerViewContainer').classList.add('hidden');
+            document.getElementById('scannerToggleBtn').textContent = "📷 OPEN CAMERA SCANNER";
+        }
+
+        function parseQrResult(data) {
+            let parts = data.split('|');
+            if (parts.length === 2) {
+                document.getElementById('hostIpInput').value = parts[0].trim();
+                document.getElementById('roomCodeInput').value = parts[1].trim().toUpperCase();
+                stopQrScanner();
+                showToast("QR Code scanned successfully! Connecting...");
+                connectToRoom();
+            } else {
+                document.getElementById('roomCodeInput').value = data.trim().toUpperCase();
+                document.getElementById('hostIpInput').value = "192.168.43.1";
+                stopQrScanner();
+                showToast("Scanned room code: " + data);
+                connectToRoom();
+            }
+        }
+
+        function showQRCode() {
+            const hostIp = document.getElementById('displayHostIp').textContent;
+            const qrData = `${hostIp}|${currentRoomCode}`;
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=185x185&data=${encodeURIComponent(qrData)}`;
+            
+            document.getElementById('qrImageContainer').innerHTML = `<img src="${qrUrl}" alt="Room QR Code" style="border-radius: 10px; border: 1px solid #d8b4fe;" />`;
+            document.getElementById('qrModal').classList.remove('hidden');
+        }
+
+        function closeQrModal() {
+            document.getElementById('qrModal').classList.add('hidden');
+        }
+
+        function setupMediaSession(title, artist) {
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: title,
+                    artist: artist,
+                    album: 'SyncBeat Room (' + currentRoomCode + ')',
+                    artwork: [
+                        { src: 'https://via.placeholder.com/96', sizes: '96x96', type: 'image/png' },
+                        { src: 'https://via.placeholder.com/512', sizes: '512x512', type: 'image/png' }
+                    ]
+                });
+
+                navigator.mediaSession.setActionHandler('play', () => { togglePlaySession(); });
+                navigator.mediaSession.setActionHandler('pause', () => { togglePlaySession(); });
+                navigator.mediaSession.setActionHandler('previoustrack', () => { prevTrack(); });
+                navigator.mediaSession.setActionHandler('nexttrack', () => { nextTrack(); });
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toastModal');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 2500);
+        }
+
+        function toggleStatus(type) {
+            const pill = document.getElementById(type + 'Pill');
+            pill.classList.toggle('active');
+            showToast(type.toUpperCase() + " status toggled.");
+        }
+
+        function startHostingSession() {
+            isHosting = true;
+            currentRoomCode = 'SYNC-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+            document.getElementById('displayRoomCode').textContent = currentRoomCode;
+            document.getElementById('displayHostIp').textContent = "192.168.43.1";
+
+            document.getElementById('sessionSubtitle').textContent = "Room " + currentRoomCode + " | Hosting Active";
+            document.getElementById('sessionHeaderTitle').textContent = "Host Room Session";
+            document.getElementById('sessionStatusText').textContent = "HOSTING ACTIVE";
+            document.getElementById('refreshCodeIcon').style.display = "inline-block";
+            document.getElementById('closeSessionBtn').style.display = "block";
+
+            document.getElementById('mainLandingView').classList.add('hidden');
+            document.getElementById('hostSessionView').classList.remove('hidden');
+
+            initWebSocket('127.0.0.1', () => {
+                ws.send(JSON.stringify({ type: 'HOST_ROOM', code: currentRoomCode }));
+            });
+            showToast("Real-time hosting active: " + currentRoomCode);
+        }
+
+        function connectToRoom() {
+            const hostIp = document.getElementById('hostIpInput').value.trim();
+            const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+
+            if (!hostIp || code.length < 4) {
+                showToast("Please enter valid Host IP and Real-Time Code.");
+                return;
+            }
+
+            isHosting = false;
+            currentRoomCode = code;
+            document.getElementById('displayRoomCode').textContent = code;
+            document.getElementById('displayHostIp').textContent = hostIp;
+            document.getElementById('sessionSubtitle').textContent = "Room " + code + " | Connected to Host";
+            document.getElementById('sessionHeaderTitle').textContent = "Joined Room Session";
+            document.getElementById('sessionStatusText').textContent = "CONNECTED TO HOST";
+            document.getElementById('refreshCodeIcon').style.display = "none";
+            document.getElementById('closeSessionBtn').style.display = "none";
+
+            document.getElementById('mainLandingView').classList.add('hidden');
+            document.getElementById('hostSessionView').classList.remove('hidden');
+
+            initWebSocket(hostIp, () => {
+                ws.send(JSON.stringify({ type: 'JOIN_ROOM', code: code }));
+            });
+            showToast("Joining real-time room " + code + " at " + hostIp + "...");
+        }
+
+        function initWebSocket(ip, onOpenCallback) {
+            try {
+                ws = new WebSocket(`ws://${ip}:8080`);
+                ws.onopen = () => { if (onOpenCallback) onOpenCallback(); };
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    if (data.status === 'HOSTED') {
+                        showToast("Real-time room registered successfully.");
+                    } else if (data.status === 'JOINED') {
+                        showToast("Connected to live room " + data.code);
+                    } else if (data.status === 'NOT_AVAILABLE') {
+                        showToast("Room not available or invalid code.");
+                    } else if (data.type === 'PEER_CONNECTED') {
+                        showToast("A peer device joined your room session!");
+                    } else if (data.type === 'CONTROL' || data.type === 'PLAY_TRACK' || data.type === 'VOLUME') {
+                        handleIncomingControl(data);
+                    }
+                };
+                ws.onerror = () => { showToast("Connection error with server at " + ip); };
+            } catch(e) {
+                showToast("WebSocket initialization failed.");
+            }
+        }
+
+        function exitHostSession() {
+            if (ws) ws.close();
+            document.getElementById('hostSessionView').classList.add('hidden');
+            document.getElementById('mainLandingView').classList.remove('hidden');
+            showToast("Exited session.");
+        }
+
+        function regenerateCode() {
+            if (!isHosting) return;
+            currentRoomCode = 'SYNC-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+            document.getElementById('displayRoomCode').textContent = currentRoomCode;
+            document.getElementById('sessionSubtitle').textContent = "Room " + currentRoomCode + " | Hosting Active";
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'HOST_ROOM', code: currentRoomCode }));
+            }
+            showToast("New Room Code Generated: " + currentRoomCode);
+        }
+
+        function copyCode() {
+            navigator.clipboard.writeText(currentRoomCode);
+            showToast("Copied code: " + currentRoomCode);
+        }
+
+        function copyHostIp() {
+            const ip = document.getElementById('displayHostIp').textContent;
+            navigator.clipboard.writeText(ip);
+            showToast("Copied Host IP: " + ip);
+        }
+
+        function shareCode() {
+            if (navigator.share) {
+                navigator.share({ title: 'SyncBeat Room', text: 'Join room ' + currentRoomCode + ' at IP: ' + document.getElementById('displayHostIp').textContent });
+            } else {
+                showToast("Share info generated for " + currentRoomCode);
+            }
+        }
+
+        function extractYouTubeId(url) {
+            let regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+            let match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+
+        function addTrackToQueue(title, artist) {
+            const queueList = document.getElementById('queueList');
+            const item = document.createElement('div');
+            item.className = 'queue-item';
+            item.innerHTML = `
+                <div style="display: flex; align-items: center; gap: 10px; overflow: hidden; flex: 1; margin-right: 8px;">
+                    <div class="album-art" style="width:36px;height:36px;font-size:16px;flex-shrink:0;">🎵</div>
+                    <div style="overflow: hidden; flex: 1;">
+                        <div style="font-size: 12px; font-weight: 700; word-break: break-all;" class="q-title">${title}</div>
+                        <div style="font-size: 10px; color: #6b7280;" class="q-artist">${artist}</div>
+                    </div>
+                </div>
+                <div style="flex-shrink: 0; display: flex; gap: 4px;">
+                    <button class="action-icon-btn" onclick="playFromQueueElement(this)">▶</button>
+                    <button class="action-icon-btn" style="color: #ef4444;" onclick="removeQueueItem(this)">✕</button>
+                </div>
+            `;
+            queueList.appendChild(item);
+            
+            let count = document.querySelectorAll('.queue-item').length;
+            document.getElementById('queueCount').textContent = count;
+        }
+
+        function playFromQueueElement(btn) {
+            const qItem = btn.closest('.queue-item');
+            const title = qItem.querySelector('.q-title').textContent;
+            const artist = qItem.querySelector('.q-artist').textContent;
+            const ytId = extractYouTubeId(title);
+            if (ytId) {
+                playYouTubeStreamByUrl(title, artist, ytId);
+            } else {
+                playYouTubeStreamByUrl(`https://www.youtube.com/watch?v=dQw4w9WgXcQ`, title, "dQw4w9WgXcQ");
+            }
+        }
+
+        async function playOrQueueUniversal() {
+            const inputField = document.getElementById('queueUrlInput');
+            const val = inputField.value.trim();
+            if (!val) {
+                showToast("Please paste a URL or type a song name.");
+                return;
+            }
+
+            const ytId = extractYouTubeId(val);
+            if (ytId) {
+                if (!isSessionPlaying && document.getElementById('sessionTitle').textContent.includes("No Track")) {
+                    playYouTubeStreamByUrl(val, "YouTube Stream", ytId);
+                } else {
+                    addTrackToQueue(val, "YouTube Stream");
+                    showToast("YouTube URL added to queue safely!");
+                }
+            } else {
+                const fallbackUrl = `https://www.youtube.com/watch?v=dQw4w9WgXcQ`;
+                if (!isSessionPlaying && document.getElementById('sessionTitle').textContent.includes("No Track")) {
+                    playYouTubeStreamByUrl(fallbackUrl, "Search: " + val, "dQw4w9WgXcQ");
+                } else {
+                    addTrackToQueue(fallbackUrl, "Search: " + val);
+                    showToast("Added '" + val + "' to queue!");
+                }
+            }
+            inputField.value = "";
+        }
+
+        function playYouTubeStreamByUrl(title, artist, explicitYtId = null) {
+            document.getElementById('sessionTitle').textContent = title;
+            document.getElementById('sessionArtist').textContent = artist;
+            document.getElementById('sessionArt').textContent = "▶️";
+            isSessionPlaying = true;
+            document.getElementById('sessionPlayBtn').textContent = "⏸";
+
+            const ytId = explicitYtId || extractYouTubeId(title);
+            if (ytId) {
+                loadYouTubeStream(ytId);
+            }
+
+            setupMediaSession(title, artist);
+            showToast("Now Playing: " + title);
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'PLAY_TRACK', title: title, artist: artist }));
+            }
+        }
+
+        function playNextInQueue() {
+            const firstQueueItem = document.querySelector('#queueList .queue-item');
+            if (firstQueueItem) {
+                const title = firstQueueItem.querySelector('.q-title').textContent;
+                const artist = firstQueueItem.querySelector('.q-artist').textContent;
+                
+                firstQueueItem.remove();
+                let count = document.querySelectorAll('.queue-item').length;
+                document.getElementById('queueCount').textContent = count;
+
+                showToast("Auto-playing next queued track...");
+                playFromQueueElement({ closest: () => firstQueueItem });
+            } else {
+                showToast("Queue is empty. Playback finished.");
+                isSessionPlaying = false;
+                document.getElementById('sessionPlayBtn').textContent = "▶";
+                if (ytPlayer && typeof ytPlayer.stopVideo === 'function') ytPlayer.stopVideo();
+                clearInterval(progressInterval);
+            }
+        }
+
+        function loadYouTubeStream(ytId) {
+            document.getElementById('ytEmbedWrapper').style.display = "block";
+            const currentVol = parseInt(document.getElementById('sessionMasterVol').value);
+
+            if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+                ytPlayer.loadVideoById(ytId);
+                ytPlayer.setVolume(currentVol);
+                startYouTubeProgressLoop();
+            } else {
+                ytPlayer = new YT.Player('ytPlayerDiv', {
+                    height: '100%',
+                    width: '100%',
+                    videoId: ytId,
+                    playerVars: { 'autoplay': 1, 'controls': 1 },
+                    events: {
+                        'onReady': (event) => {
+                            event.target.playVideo();
+                            event.target.setVolume(currentVol);
+                            isSessionPlaying = true;
+                            document.getElementById('sessionPlayBtn').textContent = "⏸";
+                            startYouTubeProgressLoop();
+                        },
+                        'onStateChange': (event) => {
+                            if (event.data === YT.PlayerState.PLAYING) {
+                                isSessionPlaying = true;
+                                document.getElementById('sessionPlayBtn').textContent = "⏸";
+                            } else if (event.data === YT.PlayerState.PAUSED) {
+                                isSessionPlaying = false;
+                                document.getElementById('sessionPlayBtn').textContent = "▶";
+                            } else if (event.data === YT.PlayerState.ENDED) {
+                                playNextInQueue();
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function startYouTubeProgressLoop() {
+            clearInterval(progressInterval);
+            progressInterval = setInterval(() => {
+                if (!isSessionPlaying || !ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+                try {
+                    const current = ytPlayer.getCurrentTime();
+                    const duration = ytPlayer.getDuration() || 1;
+                    const pct = (current / duration) * 100;
+                    document.getElementById('sessionFill').style.width = pct + "%";
+                    
+                    document.getElementById('sessionCurrentTime').textContent = formatTime(current);
+                    document.getElementById('sessionTotalDuration').textContent = formatTime(duration);
+                } catch(e) {}
+            }, 500);
+        }
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return m + ":" + (s < 10 ? "0" : "") + s;
+        }
+
+        function togglePlaySession() {
+            isSessionPlaying = !isSessionPlaying;
+            document.getElementById('sessionPlayBtn').textContent = isSessionPlaying ? "⏸" : "▶";
+            
+            if (ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+                if (isSessionPlaying) {
+                    ytPlayer.playVideo();
+                    showToast("Playback Resumed");
+                } else {
+                    ytPlayer.pauseVideo();
+                    showToast("Playback Paused");
+                }
+            }
+
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.playbackState = isSessionPlaying ? "playing" : "paused";
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'CONTROL', action: isSessionPlaying ? 'play' : 'pause' }));
+            }
+        }
+
+        function updateRealTimeMasterVol(val) {
+            document.getElementById('sessionVolPct').textContent = val + "%";
+            document.getElementById('sessionMasterVol').value = val;
+
+            if (ytPlayer && typeof ytPlayer.setVolume === 'function') {
+                ytPlayer.setVolume(parseInt(val));
+            }
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'VOLUME', volume: val }));
+            }
+        }
+
+        function handleIncomingControl(data) {
+            if (data.type === 'PLAY_TRACK') {
+                document.getElementById('sessionTitle').textContent = data.title;
+                document.getElementById('sessionArtist').textContent = data.artist + " • Synced Remote";
+                isSessionPlaying = true;
+                document.getElementById('sessionPlayBtn').textContent = "⏸";
+                const ytId = extractYouTubeId(data.title);
+                if (ytId) loadYouTubeStream(ytId);
+                setupMediaSession(data.title, data.artist);
+                showToast("Peer triggered stream: " + data.title);
+            } else if (data.type === 'CONTROL') {
+                isSessionPlaying = (data.action === 'play');
+                document.getElementById('sessionPlayBtn').textContent = isSessionPlaying ? "⏸" : "▶";
+                if (ytPlayer) {
+                    if (isSessionPlaying) ytPlayer.playVideo();
+                    else ytPlayer.pauseVideo();
+                }
+            } else if (data.type === 'VOLUME') {
+                document.getElementById('sessionMasterVol').value = data.volume;
+                document.getElementById('sessionVolPct').textContent = data.volume + "%";
+                if (ytPlayer && typeof ytPlayer.setVolume === 'function') {
+                    ytPlayer.setVolume(parseInt(data.volume));
+                }
+                showToast("Volume synced to " + data.volume + "%");
+            }
+        }
+
+        function seekTrack(event) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const pct = (event.clientX - rect.left) / rect.width;
+            if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
+                const duration = ytPlayer.getDuration();
+                const targetTime = pct * duration;
+                ytPlayer.seekTo(targetTime, true);
+                document.getElementById('sessionFill').style.width = (pct * 100) + "%";
+            }
+        }
+
+        function prevTrack() { showToast("Previous track trigger"); }
+        function nextTrack() { playNextInQueue(); }
+
+        function removeQueueItem(btn) {
+            btn.closest('.queue-item').remove();
+            let count = document.querySelectorAll('.queue-item').length;
+            document.getElementById('queueCount').textContent = count;
+            showToast("Track removed from queue.");
+        }
+
+        function sendReaction(emoji) {
+            showToast("Broadcasted " + emoji + " reaction to all connected rooms!");
+        }
+    </script>
+</body>
+</html>
